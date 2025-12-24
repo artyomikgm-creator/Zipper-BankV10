@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Zipper Bank</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{margin:0;font-family:Arial;background:#050807;color:#e6fff2}
+.screen{display:none;padding:20px}
+.screen.active{display:block}
+.card{background:#0b1a12;border-radius:20px;padding:20px;margin-bottom:15px;box-shadow:0 0 0 1px #0f3d2a}
+h1,h2,h3{margin:5px 0}
+input,select,button{
+width:100%;padding:12px;margin-top:8px;
+border-radius:12px;border:none;font-size:15px}
+input,select{background:#03120b;color:#e6fff2}
+button{background:#2ecc71;color:#001b0f;font-weight:bold;cursor:pointer}
+button.alt{background:#145c3a;color:#c8ffe6}
+button.danger{background:#e74c3c;color:white}
+.nav{display:flex;gap:8px;flex-wrap:wrap}
+.nav button{flex:1}
+.small{font-size:12px;color:#8fbfa6}
+</style>
+</head>
+<body>
+
+<!-- WELCOME -->
+<div id="welcome" class="screen active">
+ <div class="card">
+  <h1>Добро пожаловать в Zipper Bank</h1>
+  <button onclick="show('login')">Войти</button>
+  <button class="alt" onclick="show('create')">Создать виртуальную карту</button>
+ </div>
+</div>
+
+<!-- LOGIN -->
+<div id="login" class="screen">
+ <div class="card">
+  <h2>Вход</h2>
+  <input id="lCard" placeholder="Номер карты">
+  <input id="lCVV" placeholder="CVV">
+  <input id="lExp" placeholder="MM/YY">
+  <input id="lPIN" placeholder="PIN">
+  <button onclick="login()">Войти</button>
+  <button class="alt" onclick="show('adminLogin')">Админ</button>
+  <div id="loginErr" class="small"></div>
+ </div>
+</div>
+
+<!-- CREATE -->
+<div id="create" class="screen">
+ <div class="card">
+  <h2>Выбор карты</h2>
+
+  <div class="card">
+   <h3>Дебетовая</h3>
+   <p class="small">Без кредита. Стандартные переводы.</p>
+   <button onclick="createCard('debit')">Создать</button>
+  </div>
+
+  <div class="card">
+   <h3>Кредитная</h3>
+   <p class="small">Кредит до 100 000. Штрафы.</p>
+   <input id="creditStart" type="number" value="1000">
+   <button onclick="createCard('credit')">Создать</button>
+  </div>
+
+  <div class="card">
+   <h3>Детская</h3>
+   <p class="small">Привязка к родителю</p>
+   <input id="parentCard" placeholder="Карта родителя">
+   <button onclick="createCard('kids')">Создать</button>
+  </div>
+
+  <div class="card">
+   <h3>Спец «Муха»</h3>
+   <p class="small">Без комиссии</p>
+   <button onclick="createCard('mуха')">Создать</button>
+  </div>
+
+  <button class="alt" onclick="show('welcome')">Назад</button>
+ </div>
+</div>
+
+<!-- DASH -->
+<div id="dash" class="screen">
+ <div class="card">
+  <h2 id="dTitle"></h2>
+  <div id="dInfo" class="small"></div>
+  <h3 id="dBal"></h3>
+ </div>
+
+ <div class="nav">
+  <button onclick="show('transfer')">Перевод</button>
+  <button onclick="show('credit')">Кредит</button>
+  <button onclick="logout()">Выйти</button>
+ </div>
+</div>
+
+<!-- TRANSFER -->
+<div id="transfer" class="screen">
+ <div class="card">
+  <h3>Перевод</h3>
+  <input id="tTo" placeholder="Карта получателя">
+  <input id="tAmt" type="number" placeholder="Сумма">
+  <button onclick="transfer()">Отправить</button>
+ </div>
+</div>
+
+<!-- CREDIT -->
+<div id="credit" class="screen">
+ <div class="card">
+  <h3>Кредит</h3>
+  <div id="creditInfo" class="small"></div>
+  <input id="payCredit" type="number" placeholder="Погасить">
+  <button onclick="payCredit()">Погасить</button>
+ </div>
+</div>
+
+<!-- ADMIN LOGIN -->
+<div id="adminLogin" class="screen">
+ <div class="card">
+  <h2>Админ</h2>
+  <input id="adminCode" placeholder="Код">
+  <button onclick="adminLogin()">Войти</button>
+ </div>
+</div>
+
+<!-- ADMIN -->
+<div id="admin" class="screen">
+ <div class="card">
+  <h2>Админ панель</h2>
+  <div id="adminList" class="small"></div>
+  <button onclick="show('welcome')">Выход</button>
+ </div>
+</div>
+
+<script>
+const ADMIN_CODE="0101";
+let users=JSON.parse(localStorage.getItem("zipper")||"{}");
+let current=null;
+
+function save(){localStorage.setItem("zipper",JSON.stringify(users));}
+function show(id){
+ document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+ document.getElementById(id).classList.add("active");
+}
+
+function genCard(){return "0101 "+Math.floor(Math.random()*1e12).toString().padStart(12,"0").match(/.{1,4}/g).join(" ");}
+function genCVV(){return Math.floor(100+Math.random()*900).toString();}
+function genExp(){return "12/28";}
+
+function createCard(type){
+ let num=genCard();
+ users[num]={
+  type,cvv:genCVV(),exp:genExp(),pin:"0000",
+  bal:type==="credit"?parseInt(document.getElementById("creditStart").value||0):1000,
+  credit:type==="credit"?parseInt(document.getElementById("creditStart").value||0):0,
+  blocked:false
+ };
+ save();
+ alert("Карта создана:\n"+num+"\nPIN:0000\nCVV:"+users[num].cvv);
+ show("welcome");
+}
+
+function login(){
+ let c=lCard.value,u=users[c];
+ if(!u||lCVV.value!==u.cvv||lExp.value!==u.exp||lPIN.value!==u.pin){
+  loginErr.textContent="Ошибка входа";return;}
+ current=c;
+ openDash();
+}
+
+function openDash(){
+ let u=users[current];
+ dTitle.textContent="Карта "+current;
+ dInfo.textContent="CVV:"+u.cvv+" | "+u.exp;
+ dBal.textContent="Баланс: "+u.bal;
+ show("dash");
+}
+
+function logout(){current=null;show("welcome");}
+
+function transfer(){
+ let to=tTo.value,a=+tAmt.value,u=users[current];
+ if(!users[to]||a<=0||u.bal<a)return alert("Ошибка");
+ u.bal-=a;users[to].bal+=a;save();openDash();
+}
+
+function payCredit(){
+ let u=users[current],a=+payCredit.value;
+ if(a<=0)return;
+ u.credit-=a;u.bal-=a;if(u.credit<0)u.credit=0;
+ save();openDash();
+}
+
+function adminLogin(){
+ if(adminCode.value!==ADMIN_CODE)return alert("Неверно");
+ let out="";
+ Object.entries(users).forEach(([c,u])=>{
+  out+=c+" | "+u.bal+" | "+u.type+"<br>";
+ });
+ adminList.innerHTML=out;
+ show("admin");
+}
+</script>
+</body>
+</html>
